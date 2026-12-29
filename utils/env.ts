@@ -3,10 +3,17 @@ import { z } from 'zod';
 
 dotenv.config({ quiet: true });
 
+const required = (name: string) =>
+  z.string({ error: `${name} is required` }).refine((v) => v.trim() !== '', `${name} is required`);
+
 const envSchema = z.object({
-  BASE_URL: z.url('BASE_URL must be a valid URL'),
-  ADMIN_USERNAME: z.string().trim().min(1, 'ADMIN_USERNAME is required'),
-  ADMIN_PASSWORD: z.string().trim().min(1, 'ADMIN_PASSWORD is required'),
+  BASE_URL: z.url({
+    protocol: /^https?$/,
+    error: (issue) =>
+      issue.input === undefined ? 'BASE_URL is required' : 'BASE_URL must be an http(s) URL',
+  }),
+  ADMIN_USERNAME: required('ADMIN_USERNAME'),
+  ADMIN_PASSWORD: required('ADMIN_PASSWORD'),
 });
 
 const parsed = envSchema.safeParse(process.env);
