@@ -12,3 +12,9 @@ Coverage map below tracks current implementation status across core layers and p
 Status: Core modules in development, [tasks >](https://github.com/irybrepo/automationintesting-online/issues) are in DoR
 
 <img width="860" alt="Test Coverage Map - In Development" src="https://github.com/user-attachments/assets/ae820d19-85ae-4394-8c78-6736786b46cd" />
+
+## Local Setup
+
+1. Install dependencies with `npm ci` alongside Chromium browser via `npx playwright install chromium`.
+2. Copy `.env.example` into `.env` with valid credentials.
+3. Run smoke check via `npm test` or inspect suite via `npx playwright test --list`.

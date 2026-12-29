@@ -16,12 +16,15 @@ export default defineConfig({
     baseURL: env.baseUrl,
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
-    video: 'retain-on-failure',
+    video: isCI ? 'retain-on-failure' : 'off',
   },
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      use: {
+        ...devices['Desktop Chrome'],
+        ...(isCI ? {} : { channel: 'chrome' }),
+      },
     },
   ],
 });
