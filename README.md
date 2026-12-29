@@ -15,6 +15,6 @@ Status: Core modules in development, [tasks >](https://github.com/irybrepo/autom
 
 ## Local Setup
 
-1. Install dependencies with `npm ci` alongside Chromium browser via `npx playwright install chromium`.
+1. Install dependencies with `npm ci` alongside Google Chrome channel via `npx playwright install chrome` (local non-CI runs use installed Chrome channel since Playwright drops prebuilt Chromium binaries on older Intel macOS).
 2. Copy `.env.example` into `.env` with valid credentials.
 3. Run smoke check via `npm test` or inspect suite via `npx playwright test --list`.
