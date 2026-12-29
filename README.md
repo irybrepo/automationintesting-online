@@ -11,7 +11,8 @@ Coverage map below tracks current implementation status across core layers and p
 
 Status: Core modules in development, [tasks >](https://github.com/irybrepo/automationintesting-online/issues) are in DoR
 
-<img width="860" alt="Test Coverage Map - In Development" src="https://github.com/user-attachments/assets/ae820d19-85ae-4394-8c78-6736786b46cd" />
+<img width="860" alt="Coverage Map" src="https://github.com/user-attachments/assets/42de41f4-3fb9-44ae-a06f-442440fc5b2b" />
+
 
 ## Local Setup
 
