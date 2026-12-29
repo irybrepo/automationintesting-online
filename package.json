@@ -2,9 +2,10 @@
   "name": "automationintesting-online",
   "version": "1.0.0",
   "description": "Production test automation framework for \"Automation In Testing Online\" built with Playwright and TypeScript. Covers E2E flows with REST API contracts through full SDLC workflows.",
-  "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format:check": "prettier --check ."
   },
   "repository": {
     "type": "git",
@@ -27,5 +28,9 @@
     "prettier": "^3.10.3",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.79.0"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22.13.0"
   }
 }
