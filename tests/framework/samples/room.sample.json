@@ -1,0 +1,14 @@
+{
+  "rooms": [
+    {
+      "roomid": 1,
+      "roomName": "101",
+      "type": "Single",
+      "accessible": true,
+      "image": "/images/room1.jpg",
+      "description": "Sample room description",
+      "features": ["TV", "WiFi", "Safe"],
+      "roomPrice": 100
+    }
+  ]
+}

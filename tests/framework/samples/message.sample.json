@@ -1,0 +1,20 @@
+{
+  "messagesList": {
+    "messages": [
+      {
+        "id": 1,
+        "name": "James Dean",
+        "subject": "Booking enquiry",
+        "read": false
+      }
+    ]
+  },
+  "messageDetail": {
+    "messageid": 1,
+    "name": "James Dean",
+    "email": "james@example.com",
+    "phone": "012345678901",
+    "subject": "Booking enquiry",
+    "description": "Sample booking inquiry message text"
+  }
+}

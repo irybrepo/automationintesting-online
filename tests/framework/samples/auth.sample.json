@@ -1,0 +1,9 @@
+{
+  "loginRequest": {
+    "username": "admin",
+    "password": "sample-password"
+  },
+  "tokenPayload": {
+    "token": "sample-session-token"
+  }
+}
