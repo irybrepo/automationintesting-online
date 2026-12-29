@@ -1,0 +1,22 @@
+{
+  "name": "Shady Meadows B&B",
+  "map": {
+    "latitude": 52.6351204,
+    "longitude": 1.2733774
+  },
+  "logoUrl": "/images/rbp-logo.jpg",
+  "description": "Welcome to Shady Meadows B&B",
+  "directions": "Welcome to Shady Meadows B&B",
+  "contact": {
+    "name": "Shady Meadows B&B",
+    "phone": "012345678901",
+    "email": "fake@fakeemail.com"
+  },
+  "address": {
+    "line1": "Shady Meadows B&B",
+    "line2": "Shadows valley",
+    "postTown": "Newingtonfordburyshire",
+    "county": "Dilbery",
+    "postCode": "N1 1AA"
+  }
+}

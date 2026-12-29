@@ -13,7 +13,6 @@ Status: Core modules in development, [tasks >](https://github.com/irybrepo/autom
 
 <img width="860" alt="Coverage Map" src="https://github.com/user-attachments/assets/42de41f4-3fb9-44ae-a06f-442440fc5b2b" />
 
-
 ## Local Setup
 
 1. Install dependencies with `npm ci` alongside Google Chrome channel via `npx playwright install chrome` (local non-CI runs use installed Chrome channel since Playwright drops prebuilt Chromium binaries on older Intel macOS).
