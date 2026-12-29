@@ -3,8 +3,12 @@
   "version": "1.0.0",
   "description": "Production test automation framework for \"Automation In Testing Online\" built with Playwright and TypeScript. Covers E2E flows with REST API contracts through full SDLC workflows.",
   "scripts": {
+    "test": "playwright test",
+    "test:ui": "playwright test --ui",
+    "test:headed": "playwright test --headed",
+    "test:list": "playwright test --list",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings=0",
     "format:check": "prettier --check ."
   },
   "repository": {
@@ -21,6 +25,7 @@
   "homepage": "https://github.com/irybrepo/automationintesting-online#readme",
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^22.20.8",
     "dotenv": "^18.0.10",
     "eslint": "^10.17.0",
