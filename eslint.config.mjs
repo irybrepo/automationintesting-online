@@ -14,7 +14,7 @@ export default defineConfig(
     },
   },
   {
-    files: ['tests/**/*.ts', 'pages/**/*.ts', 'fixtures/**/*.ts'],
+    files: ['**/*.ts'],
     extends: [playwright.configs['flat/recommended']],
     rules: {
       'playwright/no-wait-for-timeout': 'error',

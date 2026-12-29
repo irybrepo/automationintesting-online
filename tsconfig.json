@@ -13,7 +13,7 @@
       "@api/*": ["./api/*"],
       "@fixtures/*": ["./fixtures/*"],
       "@schemas/*": ["./schemas/*"],
-      "@types/*": ["./types/*"],
+      "@app-types/*": ["./types/*"],
       "@utils/*": ["./utils/*"]
     }
   },
