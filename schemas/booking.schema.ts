@@ -1,10 +1,8 @@
 import { z } from 'zod';
 
-const isoDateRegex = /^\d{4}-\d{2}-\d{2}$/;
-
 export const bookingDatesSchema = z.object({
-  checkin: z.string().regex(isoDateRegex, 'Expected YYYY-MM-DD date format'),
-  checkout: z.string().regex(isoDateRegex, 'Expected YYYY-MM-DD date format'),
+  checkin: z.iso.date(),
+  checkout: z.iso.date(),
 });
 
 export const bookingPayloadSchema = z.object({

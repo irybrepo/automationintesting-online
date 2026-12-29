@@ -1,10 +1,8 @@
 import { z } from 'zod';
 
-const isoDateRegex = /^\d{4}-\d{2}-\d{2}$/;
-
 export const reportEntrySchema = z.object({
-  start: z.string().regex(isoDateRegex, 'Expected YYYY-MM-DD date format'),
-  end: z.string().regex(isoDateRegex, 'Expected YYYY-MM-DD date format'),
+  start: z.iso.date(),
+  end: z.iso.date(),
   title: z.string(),
 });
 
