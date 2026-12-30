@@ -1,5 +1,5 @@
 import type { APIRequestContext, APIResponse } from '@playwright/test';
-import type { ZodType } from 'zod';
+import { ZodError, type ZodType } from 'zod';
 
 export interface RequestOptions {
   params?: Record<string, string | number | boolean>;
@@ -60,17 +60,35 @@ export class BaseApiClient {
   }
 
   protected async parseJson<T>(response: APIResponse, schema: ZodType<T>): Promise<T | null> {
-    if (!SUCCESS_JSON_STATUSES.has(response.status())) {
+    const status = response.status();
+    if (!SUCCESS_JSON_STATUSES.has(status)) {
       return null;
     }
 
+    const url = response.url();
     const rawText = await response.text();
     if (!rawText.trim()) {
-      return null;
+      throw new Error(`Expected JSON body from ${url} (HTTP ${status}), received empty response`);
     }
 
-    const parsedBody: unknown = JSON.parse(rawText);
-    return schema.parse(parsedBody);
+    let parsedBody: unknown;
+    try {
+      parsedBody = JSON.parse(rawText);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new Error(`Failed to parse JSON body from ${url} (HTTP ${status}): ${reason}`, {
+        cause: error,
+      });
+    }
+
+    try {
+      return schema.parse(parsedBody);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        error.message = `Schema validation failed for ${url} (HTTP ${status}): ${error.message}`;
+      }
+      throw error;
+    }
   }
 
   async get(path: string, options?: RequestOptions): Promise<APIResponse> {

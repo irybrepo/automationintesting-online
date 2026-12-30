@@ -38,17 +38,16 @@ test.describe('BaseApiClient and AuthClient', () => {
     });
 
     expect(loginResponse.status()).toBe(200);
-    if (!token) {
-      throw new Error('Expected non-empty session token');
-    }
+    expect(token).toBeTruthy();
+    const sessionToken = String(token);
 
-    const validateBeforeLogout = await authClient.validate(token);
+    const validateBeforeLogout = await authClient.validate(sessionToken);
     expect(validateBeforeLogout.status()).toBe(200);
 
-    const logoutResponse = await authClient.logout(token);
+    const logoutResponse = await authClient.logout(sessionToken);
     expect(logoutResponse.status()).toBe(200);
 
-    const validateAfterLogout = await authClient.validate(token);
+    const validateAfterLogout = await authClient.validate(sessionToken);
     expect(validateAfterLogout.status()).toBe(403);
   });
 

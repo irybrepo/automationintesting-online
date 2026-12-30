@@ -11,8 +11,8 @@ export const bookingPayloadSchema = z.object({
   lastname: z.string().min(1),
   depositpaid: z.boolean(),
   bookingdates: bookingDatesSchema,
-  email: z.string().optional(),
-  phone: z.string().optional(),
+  email: z.string().nullish(),
+  phone: z.string().nullish(),
 });
 
 export const bookingSchema = bookingPayloadSchema.extend({
