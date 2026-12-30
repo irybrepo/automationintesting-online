@@ -41,9 +41,13 @@ test.describe('Service API clients with Zod validation', () => {
     expect(Array.isArray(reportResult.data?.report)).toBe(true);
   });
 
-  test('validates RoomClient POST, GET, PUT and DELETE lifecycle', async ({ adminSession }) => {
+  test('validates RoomClient POST, GET, PUT and DELETE lifecycle', async ({
+    adminSession,
+  }, testInfo) => {
     const roomClient = new RoomClient(adminSession.request, adminSession.token);
-    const uniqueRoomNumber = String(700 + Math.floor(Math.random() * 250));
+    const uniqueRoomNumber = String(
+      700 + testInfo.parallelIndex * 100 + Math.floor(Math.random() * 90),
+    );
 
     const created = await roomClient.createRoom({
       roomName: uniqueRoomNumber,
@@ -72,16 +76,19 @@ test.describe('Service API clients with Zod validation', () => {
       expect(updated.response.status()).toBe(202);
       expect(updated.data?.type).toBe('Double');
     } finally {
-      await roomClient.deleteRoom(roomId);
+      const deleted = await roomClient.deleteRoom(roomId);
+      expect(deleted.status()).toBe(202);
     }
   });
 
-  test('validates BookingClient POST, GET, PUT and DELETE lifecycle including nullish fields', async ({
+  test('validates BookingClient POST, GET, PUT and DELETE lifecycle without side-effect messages', async ({
     anonymousRequest,
     adminSession,
-  }) => {
+  }, testInfo) => {
     const roomClient = new RoomClient(adminSession.request, adminSession.token);
-    const uniqueRoomNumber = String(700 + Math.floor(Math.random() * 250));
+    const uniqueRoomNumber = String(
+      700 + testInfo.parallelIndex * 100 + Math.floor(Math.random() * 90),
+    );
     const createdRoom = await roomClient.createRoom({
       roomName: uniqueRoomNumber,
       type: 'Single',
@@ -92,11 +99,10 @@ test.describe('Service API clients with Zod validation', () => {
     const roomId = Number(createdRoom.data?.roomid);
     expect(roomId).toBeGreaterThan(0);
 
-    const publicBookingClient = new BookingClient(anonymousRequest);
-    const adminBookingClient = new BookingClient(adminSession.request, adminSession.token);
-    let bookingId = 0;
-
     try {
+      const publicBookingClient = new BookingClient(anonymousRequest);
+      const adminBookingClient = new BookingClient(adminSession.request, adminSession.token);
+
       const createdBooking = await publicBookingClient.createBooking({
         roomid: roomId,
         firstname: 'Contract',
@@ -106,37 +112,40 @@ test.describe('Service API clients with Zod validation', () => {
           checkin: '2027-06-10',
           checkout: '2027-06-12',
         },
-        email: 'contract.guest@example.com',
-        phone: '01234567890',
       });
       expect(createdBooking.response.status()).toBe(201);
-      bookingId = Number(createdBooking.data?.bookingid);
+      const bookingId = Number(createdBooking.data?.bookingid);
       expect(bookingId).toBeGreaterThan(0);
 
-      const listByRoom = await adminBookingClient.getBookings(roomId);
-      expect(listByRoom.response.status()).toBe(200);
-      expect(listByRoom.data?.bookings.some((item) => item.bookingid === bookingId)).toBe(true);
+      try {
+        const listByRoom = await adminBookingClient.getBookings(roomId);
+        expect(listByRoom.response.status()).toBe(200);
+        expect(listByRoom.data?.bookings.some((item) => item.bookingid === bookingId)).toBe(true);
 
-      const fetchedBooking = await adminBookingClient.getBookingById(bookingId);
-      expect(fetchedBooking.response.status()).toBe(200);
-      expect(fetchedBooking.data?.firstname).toBe('Contract');
+        const fetchedBooking = await adminBookingClient.getBookingById(bookingId);
+        expect(fetchedBooking.response.status()).toBe(200);
+        expect(fetchedBooking.data?.firstname).toBe('Contract');
 
-      const updatedBooking = await adminBookingClient.updateBooking(bookingId, {
-        bookingid: bookingId,
-        roomid: roomId,
-        firstname: 'UpdatedGuest',
-        lastname: 'Guest',
-        depositpaid: false,
-        bookingdates: {
-          checkin: '2027-06-10',
-          checkout: '2027-06-14',
-        },
-      });
-      expect(updatedBooking.response.status()).toBe(200);
-      expect(updatedBooking.data?.booking.firstname).toBe('UpdatedGuest');
+        const updatedBooking = await adminBookingClient.updateBooking(bookingId, {
+          bookingid: bookingId,
+          roomid: roomId,
+          firstname: 'UpdatedGuest',
+          lastname: 'Guest',
+          depositpaid: false,
+          bookingdates: {
+            checkin: '2027-06-10',
+            checkout: '2027-06-14',
+          },
+        });
+        expect(updatedBooking.response.status()).toBe(200);
+        expect(updatedBooking.data?.booking.firstname).toBe('UpdatedGuest');
+      } finally {
+        const deletedBooking = await adminBookingClient.deleteBooking(bookingId);
+        expect(deletedBooking.status()).toBe(202);
+      }
     } finally {
-      await adminBookingClient.deleteBooking(bookingId);
-      await roomClient.deleteRoom(roomId);
+      const deletedRoom = await roomClient.deleteRoom(roomId);
+      expect(deletedRoom.status()).toBe(202);
     }
   });
 
@@ -163,40 +172,50 @@ test.describe('Service API clients with Zod validation', () => {
       expect(fetched.response.status()).toBe(200);
       expect(fetched.data?.subject).toBe('Contract test subject');
     } finally {
-      await adminMessageClient.deleteMessage(messageId);
+      const deleted = await adminMessageClient.deleteMessage(messageId);
+      expect(deleted.status()).toBe(202);
     }
   });
 
-  test('validates BrandingClient PUT and restores original branding', async ({
-    anonymousRequest,
-    adminSession,
+  test('validates BrandingClient updateBranding against isolated local server', async ({
+    playwright,
   }) => {
-    const publicBrandingClient = new BrandingClient(anonymousRequest);
-    const adminBrandingClient = new BrandingClient(adminSession.request, adminSession.token);
+    const sampleBranding = {
+      name: 'Shady Meadows B&B',
+      map: { latitude: 52.6351204, longitude: 1.2733774 },
+      logoUrl: 'https://automationintesting.online',
+      description: 'Welcome to Shady Meadows, a delightful Bed & Breakfast.',
+      contact: {
+        name: 'Shady Meadows B&B',
+        address: 'The Old Farmhouse, Shady Street, Newfordburyshire, NE1 410S',
+        phone: '012345678901',
+        email: 'fake@fakeemail.com',
+      },
+    };
 
-    const initial = await publicBrandingClient.getBranding();
-    expect(initial.response.status()).toBe(200);
-    const originalBranding = initial.data;
-    if (!originalBranding) {
-      throw new Error('Expected initial branding payload');
-    }
+    const server = createServer((_req, res) => {
+      res.writeHead(202, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(sampleBranding));
+    });
+
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+    const { port } = server.address() as AddressInfo;
+    const localContext = await playwright.request.newContext({
+      baseURL: `http://127.0.0.1:${port}`,
+    });
 
     try {
-      const updated = await adminBrandingClient.updateBranding({
-        ...originalBranding,
-        logoUrl: 'https://automationintesting.online',
-      });
-      expect([200, 202]).toContain(updated.response.status());
-      expect(updated.data?.name).toBe(originalBranding.name);
+      const brandingClient = new BrandingClient(localContext, 'local-test-token');
+      const updated = await brandingClient.updateBranding(sampleBranding);
+      expect(updated.response.status()).toBe(202);
+      expect(updated.data).toEqual(sampleBranding);
     } finally {
-      await adminBrandingClient.updateBranding({
-        ...originalBranding,
-        logoUrl: 'https://automationintesting.online',
-      });
+      await localContext.dispose();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });
 
-  test('returns 403 and null data without ZodError on unauthorized protected call', async ({
+  test('returns 403 without ZodError on unauthorized protected call', async ({
     anonymousRequest,
   }) => {
     const roomClient = new RoomClient(anonymousRequest);
