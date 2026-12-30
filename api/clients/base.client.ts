@@ -1,10 +1,18 @@
 import type { APIRequestContext, APIResponse } from '@playwright/test';
+import type { ZodType } from 'zod';
 
 export interface RequestOptions {
   params?: Record<string, string | number | boolean>;
   headers?: Record<string, string>;
   data?: unknown;
 }
+
+export interface ApiCallResult<T> {
+  response: APIResponse;
+  data: T | null;
+}
+
+const SUCCESS_JSON_STATUSES = new Set([200, 201, 202]);
 
 /**
  * Shared HTTP wrapper over Playwright APIRequestContext.
@@ -51,6 +59,20 @@ export class BaseApiClient {
     return result;
   }
 
+  protected async parseJson<T>(response: APIResponse, schema: ZodType<T>): Promise<T | null> {
+    if (!SUCCESS_JSON_STATUSES.has(response.status())) {
+      return null;
+    }
+
+    const rawText = await response.text();
+    if (!rawText.trim()) {
+      return null;
+    }
+
+    const parsedBody: unknown = JSON.parse(rawText);
+    return schema.parse(parsedBody);
+  }
+
   async get(path: string, options?: RequestOptions): Promise<APIResponse> {
     return this.request.get(path, {
       params: options?.params,
@@ -62,10 +84,7 @@ export class BaseApiClient {
     return this.request.post(path, {
       params: options?.params,
       headers: this.mergeHeaders(
-        {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-        },
+        { Accept: 'application/json', 'Content-Type': 'application/json' },
         options?.headers,
       ),
       data: options?.data,
@@ -76,10 +95,7 @@ export class BaseApiClient {
     return this.request.put(path, {
       params: options?.params,
       headers: this.mergeHeaders(
-        {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-        },
+        { Accept: 'application/json', 'Content-Type': 'application/json' },
         options?.headers,
       ),
       data: options?.data,
