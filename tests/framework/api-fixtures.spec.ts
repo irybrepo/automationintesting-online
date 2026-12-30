@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -10,8 +11,11 @@ import {
   test,
 } from '@fixtures/index';
 
+const require = createRequire(import.meta.url);
+const playwrightCliPath = require.resolve('@playwright/test/cli');
+
 test.describe('Faker data factories and isolated API fixtures', () => {
-  test('builds valid typed payloads with overrides from Faker factories', () => {
+  test('builds valid typed payloads and allows negative overrides from Faker factories', () => {
     const room = buildRoomPayload({
       workerIndex: 2,
       overrides: { roomPrice: 250, type: 'Suite' },
@@ -22,12 +26,17 @@ test.describe('Faker data factories and isolated API fixtures', () => {
 
     const booking = buildBookingPayload({
       roomId: 42,
-      workerIndex: 1,
       overrides: { firstname: 'Alice' },
     });
     expect(booking.roomid).toBe(42);
     expect(booking.firstname).toBe('Alice');
     expect(booking.bookingdates.checkout > booking.bookingdates.checkin).toBe(true);
+
+    const negativeBooking = buildBookingPayload({
+      roomId: 42,
+      overrides: { firstname: 'Al' },
+    });
+    expect(negativeBooking.firstname).toBe('Al');
 
     const message = buildMessagePayload({ subject: 'Custom subject' });
     expect(message.subject).toBe('Custom subject');
@@ -64,7 +73,7 @@ test.describe('Faker data factories and isolated API fixtures', () => {
     expect(manualDelete.status()).toBe(202);
   });
 
-  test('executes child booking teardown before parent room teardown when test fails mid-execution', async ({
+  test('cleans up both booking and parent room when test fails mid-execution', async ({
     bookingClient,
     roomClient,
   }) => {
@@ -74,13 +83,14 @@ test.describe('Faker data factories and isolated API fixtures', () => {
     let combinedOutput = '';
     try {
       execFileSync(
-        'npx',
+        process.execPath,
         [
-          'playwright',
+          playwrightCliPath,
           'test',
           probeSpecPath,
           '--reporter=line',
           '--workers=1',
+          '--retries=0',
           `--output=${probeOutputDir}`,
         ],
         {
@@ -90,7 +100,10 @@ test.describe('Faker data factories and isolated API fixtures', () => {
         },
       );
     } catch (error) {
-      const execError = error as { stdout?: string; stderr?: string };
+      const execError = error as NodeJS.ErrnoException & { stdout?: string; stderr?: string };
+      if (execError.code) {
+        throw error;
+      }
       combinedOutput = `${execError.stdout ?? ''}\n${execError.stderr ?? ''}`;
     } finally {
       rmSync(probeOutputDir, { recursive: true, force: true });

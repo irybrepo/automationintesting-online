@@ -7,7 +7,7 @@ import {
 } from '@api/clients';
 import { expect, test as base } from '@fixtures/api-context.fixture';
 import { buildBookingPayload, buildRoomPayload } from '@fixtures/factories';
-import { type Booking, type Room, roomSchema } from '@schemas/index';
+import { type Booking, type Room, createBookingResponseSchema, roomSchema } from '@schemas/index';
 
 export interface ProvisionedBooking {
   room: Room;
@@ -26,6 +26,14 @@ export interface ApiServiceFixtures {
   publicBrandingClient: BrandingClient;
   testRoom: Room;
   testBooking: ProvisionedBooking;
+}
+
+function extractNumericField(rawBody: unknown, key: string): number | undefined {
+  if (typeof rawBody === 'object' && rawBody !== null && key in rawBody) {
+    const value = (rawBody as Record<string, unknown>)[key];
+    return typeof value === 'number' ? value : undefined;
+  }
+  return undefined;
 }
 
 export const test = base.extend<ApiServiceFixtures>({
@@ -68,18 +76,17 @@ export const test = base.extend<ApiServiceFixtures>({
   testRoom: async ({ roomClient }, use, testInfo) => {
     const payload = buildRoomPayload({ workerIndex: testInfo.parallelIndex });
     const response = await roomClient.post('/api/room', { data: payload });
-    expect(response.status()).toBe(201);
 
-    const rawBody: unknown = await response.json();
-    const rawRoomId =
-      typeof rawBody === 'object' &&
-      rawBody !== null &&
-      'roomid' in rawBody &&
-      typeof rawBody.roomid === 'number'
-        ? rawBody.roomid
-        : undefined;
+    let rawBody: unknown = null;
+    try {
+      rawBody = await response.json();
+    } catch {
+      rawBody = null;
+    }
+    const rawRoomId = extractNumericField(rawBody, 'roomid');
 
     try {
+      expect(response.status()).toBe(201);
       const createdRoom = roomSchema.parse(rawBody);
       await use(createdRoom);
     } finally {
@@ -90,23 +97,27 @@ export const test = base.extend<ApiServiceFixtures>({
     }
   },
 
-  testBooking: async ({ testRoom, publicBookingClient, bookingClient }, use, testInfo) => {
-    const payload = buildBookingPayload({
-      roomId: testRoom.roomid,
-      workerIndex: testInfo.parallelIndex,
-    });
-    const { response, data } = await publicBookingClient.createBooking(payload);
+  testBooking: async ({ testRoom, publicBookingClient, bookingClient }, use) => {
+    const payload = buildBookingPayload({ roomId: testRoom.roomid });
+    const response = await publicBookingClient.post('/api/booking', { data: payload });
 
-    expect(response.status()).toBe(201);
-    if (!data) {
-      throw new Error('Expected CreateBookingResponse payload in testBooking fixture');
+    let rawBody: unknown = null;
+    try {
+      rawBody = await response.json();
+    } catch {
+      rawBody = null;
     }
+    const rawBookingId = extractNumericField(rawBody, 'bookingid');
 
     try {
-      await use({ room: testRoom, booking: data.booking });
+      expect(response.status()).toBe(201);
+      const parsed = createBookingResponseSchema.parse(rawBody);
+      await use({ room: testRoom, booking: parsed.booking });
     } finally {
-      const deleteResponse = await bookingClient.deleteBooking(data.bookingid);
-      expect([200, 202, 404]).toContain(deleteResponse.status());
+      if (rawBookingId !== undefined) {
+        const deleteResponse = await bookingClient.deleteBooking(rawBookingId);
+        expect([200, 202, 404]).toContain(deleteResponse.status());
+      }
     }
   },
 });

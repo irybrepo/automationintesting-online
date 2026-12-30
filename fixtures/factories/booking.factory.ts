@@ -3,9 +3,10 @@ import { type BookingPayload, bookingPayloadSchema } from '@schemas/index';
 
 export interface BookingFactoryOptions {
   roomId: number;
-  workerIndex?: number;
   overrides?: Partial<BookingPayload>;
 }
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 function formatIsoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
@@ -20,12 +21,13 @@ function generateValidName(minLength: number, maxLength: number): string {
 }
 
 export function buildBookingPayload(options: BookingFactoryOptions): BookingPayload {
-  const workerOffset = (options.workerIndex ?? 0) * 60;
-  const randomOffset = faker.number.int({ min: 1, max: 45 });
+  const daysAhead = faker.number.int({ min: 7, max: 180 });
   const nights = faker.number.int({ min: 1, max: 5 });
 
-  const checkinDate = new Date(Date.UTC(2028, 0, 1 + workerOffset + randomOffset));
-  const checkoutDate = new Date(checkinDate.getTime() + nights * 24 * 60 * 60 * 1000);
+  const now = new Date();
+  const todayUtcMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const checkinDate = new Date(todayUtcMs + daysAhead * MS_PER_DAY);
+  const checkoutDate = new Date(checkinDate.getTime() + nights * MS_PER_DAY);
 
   const payload: BookingPayload = {
     roomid: options.roomId,

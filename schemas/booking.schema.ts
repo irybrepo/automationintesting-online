@@ -7,8 +7,8 @@ export const bookingDatesSchema = z.object({
 
 export const bookingPayloadSchema = z.object({
   roomid: z.number().int(),
-  firstname: z.string().min(3).max(18),
-  lastname: z.string().min(3).max(30),
+  firstname: z.string().min(1),
+  lastname: z.string().min(1),
   depositpaid: z.boolean(),
   bookingdates: bookingDatesSchema,
   email: z.string().nullish(),
