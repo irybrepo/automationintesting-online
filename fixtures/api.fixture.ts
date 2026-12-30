@@ -76,13 +76,7 @@ export const test = base.extend<ApiServiceFixtures>({
   testRoom: async ({ roomClient }, use, testInfo) => {
     const payload = buildRoomPayload({ workerIndex: testInfo.parallelIndex });
     const response = await roomClient.post('/api/room', { data: payload });
-
-    let rawBody: unknown = null;
-    try {
-      rawBody = await response.json();
-    } catch {
-      rawBody = null;
-    }
+    const rawBody: unknown = await response.json().catch(() => null);
     const rawRoomId = extractNumericField(rawBody, 'roomid');
 
     try {
@@ -100,13 +94,7 @@ export const test = base.extend<ApiServiceFixtures>({
   testBooking: async ({ testRoom, publicBookingClient, bookingClient }, use) => {
     const payload = buildBookingPayload({ roomId: testRoom.roomid });
     const response = await publicBookingClient.post('/api/booking', { data: payload });
-
-    let rawBody: unknown = null;
-    try {
-      rawBody = await response.json();
-    } catch {
-      rawBody = null;
-    }
+    const rawBody: unknown = await response.json().catch(() => null);
     const rawBookingId = extractNumericField(rawBody, 'bookingid');
 
     try {

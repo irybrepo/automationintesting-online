@@ -14,6 +14,39 @@ import {
 const require = createRequire(import.meta.url);
 const playwrightCliPath = require.resolve('@playwright/test/cli');
 
+function runTeardownProbe(probeSpecPath: string): string {
+  const probeOutputDir = mkdtempSync(join(tmpdir(), 'pw-probe-output-'));
+
+  try {
+    execFileSync(
+      process.execPath,
+      [
+        playwrightCliPath,
+        'test',
+        probeSpecPath,
+        '--reporter=line',
+        '--workers=1',
+        '--retries=0',
+        `--output=${probeOutputDir}`,
+      ],
+      {
+        encoding: 'utf8',
+        stdio: 'pipe',
+        env: { ...process.env, PW_PROBE: '1' },
+      },
+    );
+    return '';
+  } catch (error) {
+    const execError = error as NodeJS.ErrnoException & { stdout?: string; stderr?: string };
+    if (execError.code) {
+      throw error;
+    }
+    return `${execError.stdout ?? ''}\n${execError.stderr ?? ''}`;
+  } finally {
+    rmSync(probeOutputDir, { recursive: true, force: true });
+  }
+}
+
 test.describe('Faker data factories and isolated API fixtures', () => {
   test('builds valid typed payloads and allows negative overrides from Faker factories', () => {
     const room = buildRoomPayload({
@@ -77,37 +110,7 @@ test.describe('Faker data factories and isolated API fixtures', () => {
     bookingClient,
     roomClient,
   }) => {
-    const probeOutputDir = mkdtempSync(join(tmpdir(), 'pw-probe-output-'));
-    const probeSpecPath = 'tests/framework/teardown-probe.spec.ts';
-
-    let combinedOutput = '';
-    try {
-      execFileSync(
-        process.execPath,
-        [
-          playwrightCliPath,
-          'test',
-          probeSpecPath,
-          '--reporter=line',
-          '--workers=1',
-          '--retries=0',
-          `--output=${probeOutputDir}`,
-        ],
-        {
-          encoding: 'utf8',
-          stdio: 'pipe',
-          env: { ...process.env, PW_PROBE: '1' },
-        },
-      );
-    } catch (error) {
-      const execError = error as NodeJS.ErrnoException & { stdout?: string; stderr?: string };
-      if (execError.code) {
-        throw error;
-      }
-      combinedOutput = `${execError.stdout ?? ''}\n${execError.stderr ?? ''}`;
-    } finally {
-      rmSync(probeOutputDir, { recursive: true, force: true });
-    }
+    const combinedOutput = runTeardownProbe('tests/framework/teardown-probe.spec.ts');
 
     const match = combinedOutput.match(/PROBE_IDS:(\{"roomId":\d+,"bookingId":\d+\})/);
     expect(match).not.toBeNull();
@@ -116,7 +119,8 @@ test.describe('Faker data factories and isolated API fixtures', () => {
     const bookingAfterFailure = await bookingClient.getBookingById(ids.bookingId);
     expect(bookingAfterFailure.response.status()).toBe(404);
 
-    const roomAfterFailure = await roomClient.getRoomById(ids.roomId);
-    expect(roomAfterFailure.response.status()).toBe(404);
+    const roomsAfterFailure = await roomClient.getRooms();
+    expect(roomsAfterFailure.response.status()).toBe(200);
+    expect(roomsAfterFailure.data?.rooms.some((room) => room.roomid === ids.roomId)).toBe(false);
   });
 });
