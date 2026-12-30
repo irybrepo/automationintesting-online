@@ -183,7 +183,7 @@ test.describe('Service API clients with Zod validation', () => {
     const sampleBranding = {
       name: 'Shady Meadows B&B',
       map: { latitude: 52.6351204, longitude: 1.2733774 },
-      logoUrl: 'https://automationintesting.online,
+      logoUrl: 'https://automationintesting.online',
       description: 'Welcome to Shady Meadows, a delightful Bed & Breakfast.',
       directions: 'Follow the signs to Newingtonfordburyshire.',
       contact: {
