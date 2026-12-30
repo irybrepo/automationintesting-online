@@ -11,6 +11,14 @@ function formatIsoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
+function generateValidName(minLength: number, maxLength: number): string {
+  const raw = faker.person.firstName().replace(/[^a-zA-Z]/g, '');
+  if (raw.length >= minLength && raw.length <= maxLength) {
+    return raw;
+  }
+  return faker.string.alpha({ length: { min: minLength, max: Math.min(maxLength, 10) } });
+}
+
 export function buildBookingPayload(options: BookingFactoryOptions): BookingPayload {
   const workerOffset = (options.workerIndex ?? 0) * 60;
   const randomOffset = faker.number.int({ min: 1, max: 45 });
@@ -21,8 +29,8 @@ export function buildBookingPayload(options: BookingFactoryOptions): BookingPayl
 
   const payload: BookingPayload = {
     roomid: options.roomId,
-    firstname: faker.person.firstName().replace(/[^a-zA-Z]/g, '') || 'Guest',
-    lastname: faker.person.lastName().replace(/[^a-zA-Z]/g, '') || 'Visitor',
+    firstname: generateValidName(3, 18),
+    lastname: generateValidName(3, 30),
     depositpaid: faker.datatype.boolean(),
     bookingdates: {
       checkin: formatIsoDate(checkinDate),

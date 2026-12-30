@@ -7,7 +7,7 @@ import {
 } from '@api/clients';
 import { expect, test as base } from '@fixtures/api-context.fixture';
 import { buildBookingPayload, buildRoomPayload } from '@fixtures/factories';
-import type { Booking, Room } from '@schemas/index';
+import { type Booking, type Room, roomSchema } from '@schemas/index';
 
 export interface ProvisionedBooking {
   room: Room;
@@ -67,18 +67,26 @@ export const test = base.extend<ApiServiceFixtures>({
 
   testRoom: async ({ roomClient }, use, testInfo) => {
     const payload = buildRoomPayload({ workerIndex: testInfo.parallelIndex });
-    const { response, data } = await roomClient.createRoom(payload);
-
+    const response = await roomClient.post('/api/room', { data: payload });
     expect(response.status()).toBe(201);
-    if (!data) {
-      throw new Error('Expected Room payload after room creation in testRoom fixture');
-    }
+
+    const rawBody: unknown = await response.json();
+    const rawRoomId =
+      typeof rawBody === 'object' &&
+      rawBody !== null &&
+      'roomid' in rawBody &&
+      typeof rawBody.roomid === 'number'
+        ? rawBody.roomid
+        : undefined;
 
     try {
-      await use(data);
+      const createdRoom = roomSchema.parse(rawBody);
+      await use(createdRoom);
     } finally {
-      const deleteResponse = await roomClient.deleteRoom(data.roomid);
-      expect([200, 202, 404]).toContain(deleteResponse.status());
+      if (rawRoomId !== undefined) {
+        const deleteResponse = await roomClient.deleteRoom(rawRoomId);
+        expect([200, 202, 404]).toContain(deleteResponse.status());
+      }
     }
   },
 

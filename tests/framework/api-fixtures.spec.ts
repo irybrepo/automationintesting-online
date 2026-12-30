@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -31,7 +31,7 @@ test.describe('Faker data factories and isolated API fixtures', () => {
 
     const message = buildMessagePayload({ subject: 'Custom subject' });
     expect(message.subject).toBe('Custom subject');
-    expect(message.phone.length).toBe(11);
+    expect(message.phone).toHaveLength(11);
   });
 
   test('provisions isolated room via testRoom fixture and removes it after test', async ({
@@ -68,35 +68,32 @@ test.describe('Faker data factories and isolated API fixtures', () => {
     bookingClient,
     roomClient,
   }) => {
-    const tempDir = mkdtempSync(join(tmpdir(), 'pw-teardown-probe-'));
-    const probeSpecPath = join(tempDir, 'failing-booking.spec.ts');
-    const fixturesImportPath = join(process.cwd(), 'fixtures', 'index.ts');
-
-    const probeSource = `
-      import { expect, test } from '${fixturesImportPath.replace(/\\/g, '/')}';
-
-      test('intentional mid-test failure to verify teardown', async ({ testBooking }) => {
-        console.log('PROBE_IDS:' + JSON.stringify({
-          roomId: testBooking.room.roomid,
-          bookingId: testBooking.booking.bookingid,
-        }));
-        expect(1).toBe(2);
-      });
-    `;
-
-    writeFileSync(probeSpecPath, probeSource, 'utf8');
+    const probeOutputDir = mkdtempSync(join(tmpdir(), 'pw-probe-output-'));
+    const probeSpecPath = 'tests/framework/teardown-probe.spec.ts';
 
     let combinedOutput = '';
     try {
-      execFileSync('npx', ['playwright', 'test', probeSpecPath, '--reporter=line', '--workers=1'], {
-        encoding: 'utf8',
-        stdio: 'pipe',
-      });
+      execFileSync(
+        'npx',
+        [
+          'playwright',
+          'test',
+          probeSpecPath,
+          '--reporter=line',
+          '--workers=1',
+          `--output=${probeOutputDir}`,
+        ],
+        {
+          encoding: 'utf8',
+          stdio: 'pipe',
+          env: { ...process.env, PW_PROBE: '1' },
+        },
+      );
     } catch (error) {
       const execError = error as { stdout?: string; stderr?: string };
       combinedOutput = `${execError.stdout ?? ''}\n${execError.stderr ?? ''}`;
     } finally {
-      rmSync(tempDir, { recursive: true, force: true });
+      rmSync(probeOutputDir, { recursive: true, force: true });
     }
 
     const match = combinedOutput.match(/PROBE_IDS:(\{"roomId":\d+,"bookingId":\d+\})/);
