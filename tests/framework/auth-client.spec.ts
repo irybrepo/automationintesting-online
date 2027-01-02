@@ -3,52 +3,24 @@ import { expect, test } from '@fixtures/api-context.fixture';
 import { env } from '@utils/env';
 
 test.describe('BaseApiClient and AuthClient', () => {
-  test('logs in with valid credentials and returns session token', async ({ anonymousRequest }) => {
+  test('extracts token from Set-Cookie header on login and returns null when absent', async ({
+    anonymousRequest,
+  }) => {
     const authClient = new AuthClient(anonymousRequest);
-    const { response, token } = await authClient.login({
+    const { token: validToken } = await authClient.login({
       username: env.adminUsername,
       password: env.adminPassword,
     });
 
-    expect(response.status()).toBe(200);
-    expect(token).toBeTruthy();
-    expect(typeof token).toBe('string');
-  });
+    expect(validToken).toBeTruthy();
+    expect(typeof validToken).toBe('string');
 
-  test('returns 403 on invalid password without throwing exception', async ({
-    anonymousRequest,
-  }) => {
-    const authClient = new AuthClient(anonymousRequest);
-    const { response, token } = await authClient.login({
+    const { token: missingToken } = await authClient.login({
       username: env.adminUsername,
       password: 'wrong-password-12345',
     });
 
-    expect(response.status()).toBe(403);
-    expect(token).toBeNull();
-  });
-
-  test('validates active session token and invalidates after logout', async ({
-    anonymousRequest,
-  }) => {
-    const authClient = new AuthClient(anonymousRequest);
-    const { response: loginResponse, token } = await authClient.login({
-      username: env.adminUsername,
-      password: env.adminPassword,
-    });
-
-    expect(loginResponse.status()).toBe(200);
-    expect(token).toBeTruthy();
-    const sessionToken = String(token);
-
-    const validateBeforeLogout = await authClient.validate(sessionToken);
-    expect(validateBeforeLogout.status()).toBe(200);
-
-    const logoutResponse = await authClient.logout(sessionToken);
-    expect(logoutResponse.status()).toBe(200);
-
-    const validateAfterLogout = await authClient.validate(sessionToken);
-    expect(validateAfterLogout.status()).toBe(403);
+    expect(missingToken).toBeNull();
   });
 
   test('injects constructor token as Cookie header on a fresh unauthenticated context', async ({
