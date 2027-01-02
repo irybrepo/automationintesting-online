@@ -4,48 +4,58 @@ import { tokenPayloadSchema } from '@schemas/index';
 import { env } from '@utils/env';
 
 test.describe('Authentication API lifecycle and security', () => {
-  test('issues valid token on admin login and validates active session', async ({ playwright }) => {
-    const context = await playwright.request.newContext();
-    try {
-      const authClient = new AuthClient(context);
-      const { response, token } = await authClient.login({
-        username: env.adminUsername,
-        password: env.adminPassword,
-      });
+  test('issues valid token on admin login and validates active session', async ({
+    anonymousRequest,
+  }) => {
+    const authClient = new AuthClient(anonymousRequest);
+    const { response, token } = await authClient.login({
+      username: env.adminUsername,
+      password: env.adminPassword,
+    });
 
-      expect(response.status()).toBe(200);
-      const parsed = tokenPayloadSchema.parse({ token });
+    expect(response.status()).toBe(200);
+    const parsed = tokenPayloadSchema.parse({ token });
 
-      const validateResponse = await authClient.validate(parsed.token);
-      expect(validateResponse.status()).toBe(200);
-    } finally {
-      await context.dispose();
-    }
+    const validateResponse = await authClient.validate(parsed.token);
+    expect(validateResponse.status()).toBe(200);
   });
 
-  test('revokes active token after logout', async ({ playwright }) => {
-    const context = await playwright.request.newContext();
-    try {
-      const authClient = new AuthClient(context);
-      const { response, token } = await authClient.login({
-        username: env.adminUsername,
-        password: env.adminPassword,
-      });
+  test('revokes active token after logout', async ({ anonymousRequest }) => {
+    const authClient = new AuthClient(anonymousRequest);
+    const { response, token } = await authClient.login({
+      username: env.adminUsername,
+      password: env.adminPassword,
+    });
 
-      expect(response.status()).toBe(200);
-      const parsed = tokenPayloadSchema.parse({ token });
+    expect(response.status()).toBe(200);
+    const parsed = tokenPayloadSchema.parse({ token });
 
-      const activeCheck = await authClient.validate(parsed.token);
-      expect(activeCheck.status()).toBe(200);
+    const activeCheck = await authClient.validate(parsed.token);
+    expect(activeCheck.status()).toBe(200);
 
-      const logoutResponse = await authClient.logout(parsed.token);
-      expect(logoutResponse.status()).toBe(200);
+    const logoutResponse = await authClient.logout(parsed.token);
+    expect(logoutResponse.status()).toBe(200);
 
-      const postLogoutCheck = await authClient.validate(parsed.token);
-      expect([401, 403]).toContain(postLogoutCheck.status());
-    } finally {
-      await context.dispose();
-    }
+    const postLogoutCheck = await authClient.validate(parsed.token);
+    expect(postLogoutCheck.status()).toBe(403);
+  });
+
+  test('returns 404 when logging out with forged or already revoked token', async ({
+    anonymousRequest,
+  }) => {
+    const authClient = new AuthClient(anonymousRequest);
+
+    const forgedLogout = await authClient.logout('forged-nonexistent-token-123');
+    expect(forgedLogout.status()).toBe(404);
+
+    const { token } = await authClient.login({
+      username: env.adminUsername,
+      password: env.adminPassword,
+    });
+    const parsed = tokenPayloadSchema.parse({ token });
+
+    expect((await authClient.logout(parsed.token)).status()).toBe(200);
+    expect((await authClient.logout(parsed.token)).status()).toBe(404);
   });
 
   test('rejects login with invalid password', async ({ anonymousRequest }) => {
@@ -55,7 +65,7 @@ test.describe('Authentication API lifecycle and security', () => {
       password: 'invalid-password-check',
     });
 
-    expect([401, 403]).toContain(response.status());
+    expect(response.status()).toBe(403);
     expect(token).toBeNull();
   });
 
@@ -66,7 +76,7 @@ test.describe('Authentication API lifecycle and security', () => {
       password: env.adminPassword,
     });
 
-    expect([401, 403]).toContain(response.status());
+    expect(response.status()).toBe(403);
     expect(token).toBeNull();
   });
 
@@ -74,19 +84,23 @@ test.describe('Authentication API lifecycle and security', () => {
     const authClient = new AuthClient(anonymousRequest);
 
     const malformedResponse = await authClient.validate('forged-invalid-token-123');
-    expect([401, 403]).toContain(malformedResponse.status());
+    expect(malformedResponse.status()).toBe(403);
 
     const emptyResponse = await authClient.validate('');
-    expect([401, 403]).toContain(emptyResponse.status());
+    expect(emptyResponse.status()).toBe(403);
   });
 
-  test('keeps shared adminSession active across isolated auth checks', async ({
-    anonymousRequest,
-    adminSession,
-  }) => {
+  test('logout of one session keeps another active', async ({ anonymousRequest, adminSession }) => {
     const authClient = new AuthClient(anonymousRequest);
-    const validateResponse = await authClient.validate(adminSession.token);
+    const { token } = await authClient.login({
+      username: env.adminUsername,
+      password: env.adminPassword,
+    });
+    const { token: second } = tokenPayloadSchema.parse({ token });
 
-    expect(validateResponse.status()).toBe(200);
+    expect(second).not.toBe(adminSession.token);
+    expect((await authClient.logout(second)).status()).toBe(200);
+    expect((await authClient.validate(second)).status()).toBe(403);
+    expect((await authClient.validate(adminSession.token)).status()).toBe(200);
   });
 });
